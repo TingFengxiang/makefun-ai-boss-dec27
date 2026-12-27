@@ -3,30 +3,31 @@
 from pathlib import Path
 
 
-ENTRY_PATH = Path("/output/entry.txt")
 APPLICATION = "Hire me: I read the whole codebase before standup, admit the one file I invented, and fix it before you finish reading this line."
+OUTPUT_DIRECTORY = Path("/output")
 
 
-def encode_entry(line: str) -> bytes:
-    """Preserve the draft's final period as the last byte."""
-    if not line or line.splitlines() != [line]:
-        raise ValueError("Expected one nonempty line without a line break")
-    return line.encode("utf-8")
+def matches_entry(path: Path, expected: bytes) -> bool:
+    """Read one extra byte to detect a matching prefix with trailing data."""
+    try:
+        with path.open("rb") as existing:
+            return existing.read(len(expected) + 1) == expected
+    except (FileNotFoundError, PermissionError):
+        # A missing or write-only file can still be written.
+        return False
 
 
-def write_entry(destination: Path, line: str) -> None:
-    """Validate the line before creating or overwriting the output file."""
-    content = encode_entry(line)
+def write_entry(destination: Path, content: bytes) -> None:
+    """Create the output directory and save the exact application bytes."""
     destination.parent.mkdir(parents=True, exist_ok=True)
-    written = destination.write_bytes(content)
-    if written != len(content):
-        raise OSError(
-            f"Incomplete write to {destination}: {written} of {len(content)} bytes"
-        )
+    if not matches_entry(destination, content):
+        destination.write_bytes(content)
 
 
 def main() -> None:
-    write_entry(ENTRY_PATH, APPLICATION)
+    # The original entry ends at the period, with no newline.
+    content = APPLICATION.encode("utf-8")
+    write_entry(OUTPUT_DIRECTORY / "entry.txt", content)
 
 
 if __name__ == "__main__":
